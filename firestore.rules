@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function isEmailVerified() { return request.auth.token.email_verified == true; }
+
+    // --- User Validation ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) 
+        && data.uid == request.auth.uid 
+        && data.email is string && data.email.size() <= 256
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512));
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if isOwner(userId) && isValidUser(incoming()) 
+                     && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'totalPoints', 'completedLessons', 'streakCount', 'lastActive'])
+                     && incoming().uid == existing().uid;
+    }
+
+    // --- Progress Validation ---
+    function isValidProgress(data) {
+      return data.keys().hasAll(['userId', 'category', 'topicId'])
+        && data.userId == request.auth.uid
+        && data.category is string && data.category.size() <= 64
+        && data.topicId is string && data.topicId.size() <= 128
+        && (!('status' in data) || (data.status in ['locked', 'available', 'completed']))
+        && (!('quizScore' in data) || (data.quizScore is number));
+    }
+
+    match /progress/{progressId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidProgress(incoming()) && isValidId(progressId);
+      allow update: if isSignedIn() && isOwner(existing().userId) && isValidProgress(incoming())
+                     && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'quizScore', 'lastAccessed'])
+                     && incoming().userId == existing().userId;
+    }
+
+    // --- Mock Test Results Validation ---
+    function isValidResult(data) {
+      return data.keys().hasAll(['userId', 'testId', 'score'])
+        && data.userId == request.auth.uid
+        && data.testId is string && data.testId.size() <= 128
+        && data.score is number;
+    }
+
+    match /mockTestResults/{resultId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidResult(incoming()) && isValidId(resultId) && incoming().timestamp == request.time;
+      allow delete: if isSignedIn() && isOwner(existing().userId);
+    }
+
+    // --- Bookmarks ---
+    function isValidBookmark(data) {
+      return data.keys().hasAll(['userId', 'itemId'])
+        && data.userId == request.auth.uid
+        && data.itemId is string && data.itemId.size() <= 128;
+    }
+
+    match /bookmarks/{bookmarkId} {
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidBookmark(incoming()) && isValidId(bookmarkId);
+      allow delete: if isSignedIn() && isOwner(existing().userId);
+    }
+  }
+}

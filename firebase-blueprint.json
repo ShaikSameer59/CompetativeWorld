@@ -1,0 +1,84 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and global statistics",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "totalPoints": { "type": "number" },
+        "completedLessons": { "type": "number" },
+        "streakCount": { "type": "number" },
+        "lastActive": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email"]
+    },
+    "Progress": {
+      "title": "Topic Progress",
+      "description": "User progress in a specific topic",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "category": { "type": "string" },
+        "topicId": { "type": "string" },
+        "status": { "type": "string", "enum": ["locked", "available", "completed"] },
+        "quizScore": { "type": "number" },
+        "lastAccessed": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "category", "topicId"]
+    },
+    "MockTestResult": {
+      "title": "Mock Test Result",
+      "description": "Results from a completed mock test",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "testId": { "type": "string" },
+        "testName": { "type": "string" },
+        "category": { "type": "string" },
+        "score": { "type": "number" },
+        "totalQuestions": { "type": "number" },
+        "correctAnswers": { "type": "number" },
+        "incorrectAnswers": { "type": "number" },
+        "timeTaken": { "type": "number" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "testId", "score"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "Bookmarked questions or topics",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["question", "topic"] },
+        "itemId": { "type": "string" },
+        "category": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemId"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/progress/{progressId}": {
+      "schema": "Progress",
+      "description": "User learning progress"
+    },
+    "/mockTestResults/{resultId}": {
+      "schema": "MockTestResult",
+      "description": "History of mock tests"
+    },
+    "/bookmarks/{bookmarkId}": {
+      "schema": "Bookmark",
+      "description": "User bookmarks"
+    }
+  }
+}
